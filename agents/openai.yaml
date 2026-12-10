@@ -1,0 +1,4 @@
+interface:
+  display_name: "系统安全基线"
+  short_description: "覆盖后台与业务 API 防护、资产加密、AVD 匹配、测试及风险分级"
+  default_prompt: "使用 $system-security 审查当前项目，核实重要资产加密及 AVD 漏洞匹配，执行适用测试，按 P0～P4 分级并提供发布验收证据。"
