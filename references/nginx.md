@@ -1,28 +1,59 @@
-# Nginx 文件与扩展名防护
+# Nginx 安全响应头与文件防护
 
 ## 配置方式
 
-交付的配置拆为两个包含文件。
-
-- [security-http.conf](../assets/nginx/security-http.conf) 包含 `map`，在 `http` 上下文加载一次。
-- [security-server.conf](../assets/nginx/security-server.conf) 包含统一 404 拦截，在每个对外 `server` 中、其他 server 级 rewrite 或 return 之前加载。
+- [security-http.conf](../assets/nginx/security-http.conf) 在 `http` 里加载一次，基于规范化路径标记隐藏文件、危险扩展名和 ACME Token 路径。
+- [security-server.conf](../assets/nginx/security-server.conf) 在对外业务 `server` 中加载，放在其他 server 级 `rewrite` 或 `return` 之前，命中后统一返回 404。
+- [security-headers.conf](../assets/nginx/security-headers.conf) 提供基础响应头。按站点 HTTPS 和子域情况启用 [security-hsts.conf](../assets/nginx/security-hsts.conf)。
+- [security-uploads.conf](../assets/nginx/security-uploads.conf) 用于允许公开读取的静态上传文件。将 `/uploads/` 与 `root` 对应到实际目录。私有文件通过有对象授权的下载入口提供。
 
 ```nginx
 http {
     include /etc/nginx/security/security-http.conf;
 
     server {
-        # 保留项目自己的 listen、TLS、server_name 与上游设置。
+        # 在实际业务 vhost 保留项目的 listen、TLS、server_name 和上游设置。
+        include /etc/nginx/security/security-headers.conf;
+        # HTTPS 及子域验证通过后启用。
+        # include /etc/nginx/security/security-hsts.conf;
         include /etc/nginx/security/security-server.conf;
 
-        # 在此继续配置现有 location 与业务路由。
+        # 按项目需要配置公开上传目录。
+        # include /etc/nginx/security/security-uploads.conf;
     }
 }
 ```
 
-示例路径由部署流程映射到实际文件。公共入口默认阻止隐藏路径与危险扩展名，包含 `.json` 与压缩包。合法 JSON API 和下载需求须逐条审查精确路径、方法、认证、渠道归属与对象权限，再配置有记录的最小例外并追加验证。
+将示例路径映射到项目真实路径。默认拦截隐藏路径、脚本、源码映射、备份、证书密钥及构建元数据，包括 `go.mod` 和 `go.sum`。合法 `.json` URL 和压缩包下载须逐条审查路径、方法、认证、渠道归属和对象权限，再增加最小例外及验证。私钥、配置和备份放在 Web 根目录之外。签名下载地址校验对象权限、有效期和渠道绑定。
 
-签名下载地址仍需对象授权、过期时间与渠道绑定。含私钥、环境配置、数据库备份或其他秘密的文件迁移到 Web 根目录之外，上传区与静态资源区分离，关闭脚本执行与目录索引。
+## 安全响应头
+
+- 基础模板在 `server` 层使用 `always`，覆盖正常响应和错误页。验证 `nosniff`、`SAMEORIGIN`、`strict-origin-when-cross-origin` 及关闭摄像头、麦克风、定位、支付、USB 的 `Permissions-Policy`。需要嵌入或使用相关浏览器能力的路由按实际需求缩小例外。
+- 当前层定义 `add_header` 时，默认只使用当前层的这组指令。在这些 `location`、错误页与内部重定向位置补同一份公共 include。Nginx 1.29.3 及以上可评估 `add_header_inherit merge;`。验证最终响应缺失和同名重复头，以及上游或 CDN 是否也设置。
+- HTTPS 重定向由 HTTP 入口负责。HSTS 在已验证的 HTTPS 入口启用。使用一年 `max-age` 和 `includeSubDomains` 前，确认域名及所有子域具备可持续的 HTTPS。仅覆盖当前域名时省略 `includeSubDomains`。
+- COOP/CORP 的 `same-origin` 默认保留为注释。先验证跨域资源、弹窗与身份登录流程，再按路由需求启用。CSP 先用 Report-Only，配置受控的报告接收端并验证真实页面依赖，再启用强制策略。将 `default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'` 作为起点，按实际资源来源收敛策略。CSP 与 SEC-008 的输出编码和净化一起验收。
+
+## ACME HTTP-01
+
+需要 HTTP-01 时，在公网 80 的重定向站点加载 [security-acme.conf](../assets/nginx/security-acme.conf)，为挑战提供独立 Web 根目录。`^~` 挑选挑战前缀，内部只响应合法 Token 路径上存在的文件，限 GET/HEAD。其他路径在各自 `location` 中拦截或重定向，使挑战请求先完成 location 匹配。
+
+```nginx
+server {
+    listen 80;
+    server_name example.com;
+    root /var/lib/acme;
+
+    include /etc/nginx/security/security-headers.conf;
+    include /etc/nginx/security/security-acme.conf;
+
+    location / {
+        include /etc/nginx/security/security-server.conf;
+        return 301 https://example.com$request_uri;
+    }
+}
+```
+
+从公网验证实际挑战文件、无效或不存在的 Token、`.well-known` 下其他路径和常规 HTTPS 跳转。证书工具的 webroot 与 Nginx 配置使用同一路径。
 
 ## 修正原有 location 规则
 
@@ -30,11 +61,10 @@ http {
 - 隐藏文件规则已覆盖 `.env` 及其后缀、`.git`、`.svn` 和路径中嵌套的隐藏目录。
 - `return 404` 统一直接返回，防护位置保留结构化元数据日志并限制采样量，查询参数不进入默认访问日志。
 - 正则 location 按出现顺序匹配，精确 location 与 `^~` 等会影响匹配流程。将统一拦截放入 server rewrite 阶段，避免只靠通用 `location /` 前面的排列。
+- `/uploads/` 和其他 `^~` 静态目录继续经过 server 级文件拦截。静态上传目录关闭目录索引，静态 location 只读取实际文件，并核对该 location 内的实际内容处理器。
 - 检查已有 `error_page`、内部重定向、rewrite、命名 location、`alias`、`try_files`、Ingress 与 CDN，避免拦截结果被重新转给应用或静态目录。内部改写生成的新路径需要额外检查最终资源目标。
 
 样例 `if` 仅执行 `return`。`map` 检查规范化 `$uri`，扩展名规则覆盖文件名后的额外路径。应用、CDN 与 Nginx 的解码次数必须一致，验证百分号编码、双重编码、分号路径、大小写和路径穿越。未知路径的业务 fallback 不得变为任意文件读取。
-
-ACME HTTP-01 会用到 `/.well-known/acme-challenge/`，默认隐藏路径策略会拦截。需要该功能时配置专用受控入口或严格格式的单用途例外，并确认 `.well-known` 下其他文件继续拒绝。
 
 ## 上线与验收
 
@@ -42,7 +72,7 @@ ACME HTTP-01 会用到 `/.well-known/acme-challenge/`，默认隐藏路径策略
 
 1. 使用完整有效配置运行 `nginx -t`，包含实际 Nginx 版本、模块与全部 include。
 2. 在隔离环境验证拒绝路径、正常资源、认证 API、精确 location 和 `^~` location，记录响应状态与正文摘要。
-3. 检查日志脱敏、采样和告警，以及业务 `.json` 与合法下载兼容性。
+3. 检查正常、重定向和 4xx/5xx 响应的安全头，核对上传路径、日志、合法 `.json` 与下载兼容性。
 4. 使用项目授权的发布流程加载配置，准备配置回滚。多实例、IPv6、备用域名与源站直连入口一致执行。
 
 最小请求集如下，默认均应为 404 且不返回目标文件正文。
@@ -68,6 +98,12 @@ ACME HTTP-01 会用到 `/.well-known/acme-challenge/`，默认隐藏路径策略
 /phpinfo.php
 /info.php
 /test.php
+/assets/app.js.map
+/go.mod
+/go.sum
+/uploads/script.php
+/uploads/.env
+/uploads/archive.zip
 /%2eenv
 /public/../.env
 ```
@@ -78,3 +114,4 @@ ACME HTTP-01 会用到 `/.well-known/acme-challenge/`，默认隐藏路径策略
 
 - location 的优先级、规范化 URI 与内部路由参考 Nginx 官方说明。[HTTP Core Module](https://nginx.org/en/docs/http/ngx_http_core_module.html#location)
 - server 级 rewrite 阶段及仅返回状态的使用方式参考官方说明。[HTTP Rewrite Module](https://nginx.org/en/docs/http/ngx_http_rewrite_module.html)
+- 安全响应头、`always` 与继承行为参考 Nginx 官方说明。[HTTP Headers Module](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header)
