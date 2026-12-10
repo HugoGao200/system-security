@@ -1,6 +1,6 @@
 # system-security · 系统安全基线
 
-`system-security` 是一个 Codex Skill，用于设计、实施和审查后台管理、对外业务 API、合作方回调与出站请求的安全控制。它用 `SEC-001` 至 `SEC-030` 标识安全要求，并用测试证据和 P0～P4 风险等级支持发布验收。 [完整基线](SKILL.md)
+`system-security` 是一个 Codex Skill，用于设计、实施和审查后台管理、对外业务 API、合作方回调与出站请求的安全控制。它用 `SEC-001` 至 `SEC-031` 标识安全要求，并用测试证据和 P0～P4 风险等级支持发布验收。 [完整基线](SKILL.md)
 
 ## 主要内容
 
@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 登录与敏感操作 | 独立双因子认证。登录、二次认证和其他账号密码校验共用账号失败状态，达到阈值立即封禁。覆盖改密后的会话撤销与审计日志脱敏。 | [认证与日志](references/identity-audit.md) |
 | Nginx 与入口防护 | 安全响应头、HSTS、CSP、ACME、隐藏文件与源码映射拦截、敏感文件保护、上传目录禁执行。 | [Nginx 配置](references/nginx.md) |
-| 对外 API 与渠道隔离 | 请求、响应及回调的签名与加密，防重放，可信代理与 IP 白名单，渠道归属校验和出站地址限制。 | [API 安全](references/api-security.md) |
+| 客户端 IP 与可信代理 | 防止伪造来源，覆盖直连、WAF、多级代理和 IPv6。IP 黑白名单、限流与日志共用识别结果。 | [客户端 IP](references/client-ip.md) |
+| 对外 API 与渠道隔离 | 请求、响应及回调的签名与加密，防重放，渠道 IP 白名单、归属校验和出站地址限制。 | [API 安全](references/api-security.md) |
 | 应用与数据 | 注入防护、字段授权、文件上传与下载、重要资产数据库加密。 | [应用安全](references/application-security.md) · [资产加密](references/asset-encryption.md) |
 | 安全审查与上线 | 脱敏错误响应、依赖漏洞匹配、测试证据、缺陷分级与发布门禁。 | [错误响应](references/error-responses.md) · [AVD 扫描](references/avd-scanning.md) · [发布门禁](references/severity-release.md) |
 
