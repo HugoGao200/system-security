@@ -11,7 +11,7 @@
 | 客户端 IP 与可信代理 | 防止伪造来源，覆盖直连、WAF、多级代理和 IPv6。IP 黑白名单、限流与日志共用识别结果。 | [客户端 IP](references/client-ip.md) |
 | 对外 API 与渠道隔离 | 请求、响应及回调的签名与加密，防重放，渠道 IP 白名单、归属校验和出站地址限制。 | [API 安全](references/api-security.md) |
 | 应用与数据 | 注入防护、字段授权、文件上传与下载、重要资产数据库加密。 | [应用安全](references/application-security.md) · [资产加密](references/asset-encryption.md) |
-| 安全审查与上线 | 脱敏错误响应、依赖漏洞匹配、缺陷分级与发布门禁。每次漏洞扫描交付 PDF 报告。 | [错误响应](references/error-responses.md) · [AVD 扫描](references/avd-scanning.md) · [发布门禁](references/severity-release.md) · [PDF 报告](references/vulnerability-report.md) |
+| 安全审查与上线 | 脱敏错误响应、HTTP 500 与高风险异常告警、依赖漏洞匹配和发布门禁。每次漏洞扫描交付 PDF 报告。 | [错误响应](references/error-responses.md) · [异常告警](references/operations-security.md#http-500-与高风险异常响应) · [AVD 扫描](references/avd-scanning.md) · [发布门禁](references/severity-release.md) · [PDF 报告](references/vulnerability-report.md) |
 
 ## 安装与使用
 

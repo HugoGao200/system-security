@@ -42,7 +42,7 @@ description: 制定、实施、测试或审查后台管理与业务开放 API �
 | SEC-018 | 管理与基础设施 | 管理入口受控访问，基础服务来源限制与最小权限 | [安全运维](references/operations-security.md) |
 | SEC-019 | 依赖与发布 | 依赖和秘密扫描、受控构建、生产配置检查与修复时限 | [安全运维](references/operations-security.md) |
 | SEC-020 | 数据与备份 | 敏感数据加密、导出受控、保留删除与恢复演练 | [安全运维](references/operations-security.md) |
-| SEC-021 | 告警与应急 | 风险事件告警、渠道停用、密钥吊销、会话撤销与恢复 | [安全运维](references/operations-security.md) |
+| SEC-021 | 告警与应急 | HTTP 500、高风险异常响应和安全事件及时告警，支持渠道停用、密钥吊销、会话撤销与恢复 | [安全运维](references/operations-security.md) |
 | SEC-022 | 测试与发布门禁 | 正常与攻击用例、P0～P4 分级、缺陷闭环及发布结论 | [测试方法](references/testing-methods.md)、[分级规则](references/severity-release.md) |
 | SEC-023 | 账号枚举 | 统一匿名流程的对外响应，限制耗时与旁路泄露，组合限流与行为检测 | [枚举防护](references/enumeration.md) |
 | SEC-024 | 订单枚举 | 订单级归属授权、不可预测外部标识、受限查询与批量行为检测 | [枚举防护](references/enumeration.md) |
